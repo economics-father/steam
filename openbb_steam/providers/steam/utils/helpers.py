@@ -14,7 +14,7 @@ _rate_limit_wait = wait_exponential(multiplier=1, min=60, max=600)
 
 def _should_retry(exc: BaseException) -> bool:
     return (
-        isinstance(exc, ClientHttpProxyError) and exc.status == 502
+        isinstance(exc, ClientHttpProxyError)
     ) or (
         isinstance(exc, ClientResponseError) and exc.status == 429
     )
@@ -27,7 +27,7 @@ def _retry_wait(retry_state: RetryCallState) -> float:
         else None
     )
 
-    if isinstance(exc, ClientHttpProxyError) and exc.status == 502:
+    if isinstance(exc, ClientHttpProxyError) and (exc.status == 502 or exc.status == 503):
         return 5.0
 
     return _rate_limit_wait(retry_state)

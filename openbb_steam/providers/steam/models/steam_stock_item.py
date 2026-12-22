@@ -97,6 +97,7 @@ class SteamItemFetcher(Fetcher[GameStockItemQueryParams, list[GameStockItemData]
             },
             raise_for_status=True,
             proxy = "http://pxsmmjpz-rotate:6ru1umhwfyfp@p.webshare.io:80/",
+            timeout=180,
             **kwargs,
         )
 
