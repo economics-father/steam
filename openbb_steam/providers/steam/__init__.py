@@ -1,0 +1,16 @@
+"""Steam provider."""
+
+from openbb_core.provider.abstract.provider import Provider
+
+from openbb_steam.providers.steam.models.steam_stock_item import (
+    SteamItemFetcher,
+)
+
+steam_provider = Provider(
+    name="steam",
+    description="Data provider for the Steam Community Market.",
+    website="https://steamcommunity.com/market/",
+    fetcher_dict={
+        "SteamItem": SteamItemFetcher,
+    },
+)
