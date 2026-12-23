@@ -11,22 +11,22 @@ from pydantic import ValidationError
 
 from openbb_steam.providers.steam import steam_provider
 from openbb_steam.providers.steam.models import steam_stock_item
-from openbb_steam.providers.steam.models.steam_stock_item import SteamItemFetcher
+from openbb_steam.providers.steam.models.steam_stock_item import SteamCatalogItemFetcher
 
 
 def test_fetcher_dict():
-    assert steam_provider.fetcher_dict == {"SteamItem": SteamItemFetcher}
+    assert steam_provider.fetcher_dict == {"SteamItem": SteamCatalogItemFetcher}
 
 
 def test_query():
-    query = SteamItemFetcher.transform_query({"appid": 730})
+    query = SteamCatalogItemFetcher.transform_query({"appid": 730})
     assert (query.appid, query.query, query.start, query.count) == (730, "", 0, 20)
 
 
 @pytest.mark.parametrize("params", [{}, {"appid": 0}, {"appid": 730, "start": -1}])
 def test_invalid_query(params):
     with pytest.raises(ValidationError):
-        SteamItemFetcher.transform_query(params)
+        SteamCatalogItemFetcher.transform_query(params)
 
 
 def test_fetch_catalog_page(monkeypatch):
@@ -46,7 +46,7 @@ def test_fetch_catalog_page(monkeypatch):
     monkeypatch.setattr(steam_stock_item, "amake_request", request)
 
     items = asyncio.run(
-        SteamItemFetcher.fetch_data(
+        SteamCatalogItemFetcher.fetch_data(
             {"appid": 730, "query": "Dreams & Nightmares", "start": 2, "count": 1}
         )
     )
@@ -73,7 +73,7 @@ def test_fetch_catalog_page(monkeypatch):
 def test_empty_page(monkeypatch):
     request = AsyncMock(return_value={"data": {"eResult": 1, "results": []}})
     monkeypatch.setattr(steam_stock_item, "amake_request", request)
-    assert asyncio.run(SteamItemFetcher.fetch_data({"appid": 730})) == []
+    assert asyncio.run(SteamCatalogItemFetcher.fetch_data({"appid": 730})) == []
     assert json.loads(request.call_args.kwargs["params"]["qp"]) == [
         {"appid": 730, "start": 0, "count": 20}
     ]
@@ -83,14 +83,14 @@ def test_failed_search(monkeypatch):
     request = AsyncMock(return_value={"data": {"eResult": 2, "results": []}})
     monkeypatch.setattr(steam_stock_item, "amake_request", request)
     with pytest.raises(OpenBBError, match="eResult=2"):
-        asyncio.run(SteamItemFetcher.fetch_data({"appid": 730}))
+        asyncio.run(SteamCatalogItemFetcher.fetch_data({"appid": 730}))
 
 
 def test_rate_limited(monkeypatch):
     request = AsyncMock(side_effect=ClientResponseError(None, (), status=429))
     monkeypatch.setattr(steam_stock_item, "amake_request", request)
     with pytest.raises(OpenBBError, match="HTTP 429"):
-        asyncio.run(SteamItemFetcher.fetch_data({"appid": 730}))
+        asyncio.run(SteamCatalogItemFetcher.fetch_data({"appid": 730}))
 
 
 def test_auto_pagination_across_apps(monkeypatch):
@@ -116,9 +116,9 @@ def test_auto_pagination_across_apps(monkeypatch):
         ]
     )
     monkeypatch.setattr(steam_stock_item, "amake_request", request)
-    monkeypatch.setattr(steam_stock_item, "PAGE_DELAY_SECONDS", 0)
 
-    items = asyncio.run(SteamItemFetcher.fetch_data({"all_pages": True, "count": 20}))
+
+    items = asyncio.run(SteamCatalogItemFetcher.fetch_data({"all_pages": True, "count": 20}))
 
     assert [(item.appid, item.market_hash_name) for item in items] == [
         (730, "A"),

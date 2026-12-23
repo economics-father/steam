@@ -3,34 +3,36 @@ import asyncio
 import json
 from typing import Any
 
+from datetime import datetime, timezone
+
 from openbb_core.provider.abstract.fetcher import Fetcher
 from openbb_core.provider.utils.helpers import amake_request
-from openbb_steam.models.game_stock_item import GameStockItemQueryParams, GameStockItemData
-from openbb_steam.providers.steam.utils.helpers import query_retry
+from openbb_steam.models.game_stock_item import GameStockICatalogItemQueryParams, GameStockCatalogItemData
+from openbb_steam.providers.steam.utils.helpers import query_retry, parse_steam_price
 
 ACTIONS_URL = "https://steamcommunity.com/market/actions"
 
-class SteamItemFetcher(Fetcher[GameStockItemQueryParams, list[GameStockItemData]]):
+class SteamCatalogItemFetcher(Fetcher[GameStockICatalogItemQueryParams, list[GameStockCatalogItemData]]):
     """Fetch Steam item catalog pages."""
     require_credentials = False
 
     @staticmethod
-    def transform_query(params: dict[str, Any]) -> GameStockItemQueryParams:
+    def transform_query(params: dict[str, Any]) -> GameStockICatalogItemQueryParams:
         """Validate the catalog query."""
-        return GameStockItemQueryParams(**params)
+        return GameStockICatalogItemQueryParams(**params)
 
     @staticmethod
     async def aextract_data(
-        query: GameStockItemQueryParams,
+        query: GameStockICatalogItemQueryParams,
         credentials: dict[str, str] | None,
         **kwargs: Any,
     ) -> list[dict[str, Any]]:
         """Fetch catalog items."""
-        return await SteamItemFetcher.search(query, **kwargs)
+        return await SteamCatalogItemFetcher.search(query, **kwargs)
 
     @staticmethod
     async def search(
-        query: GameStockItemQueryParams, **kwargs: Any
+        query: GameStockICatalogItemQueryParams, **kwargs: Any
     ) -> list[dict[str, Any]]:
         """Fetch one page and attach its application ID for normalization."""
         search_params: dict[str, int | str] = {
@@ -42,7 +44,7 @@ class SteamItemFetcher(Fetcher[GameStockItemQueryParams, list[GameStockItemData]
         if query.query:
             search_params["strQuery"] = query.query
 
-        payload = await SteamItemFetcher.request(
+        payload = await SteamCatalogItemFetcher.request(
             ACTIONS_URL, "Search", [search_params],  **kwargs
         )
 
@@ -57,7 +59,7 @@ class SteamItemFetcher(Fetcher[GameStockItemQueryParams, list[GameStockItemData]
 
         async def load_page(offset: int, **kwargs):
             async with semaphore:
-                return await SteamItemFetcher.request(
+                return await SteamCatalogItemFetcher.request(
                 ACTIONS_URL, "Search", [{**search_params, "start": offset}], **kwargs
             )
 
@@ -105,17 +107,30 @@ class SteamItemFetcher(Fetcher[GameStockItemQueryParams, list[GameStockItemData]
 
     @staticmethod
     def transform_data(
-        query: GameStockItemQueryParams,
+        query: GameStockICatalogItemQueryParams,
         data: list[dict[str, Any]],
         **kwargs: Any,
-    ) -> list[GameStockItemData]:
-        """Normalize search rows into GameStockItemData records."""
+    ) -> list[GameStockCatalogItemData]:
+        """Normalize search rows into GameStockCatalogItemData records."""
+        snapshot_datetime = datetime.now(timezone.utc)
+
         items = []
         for row in data:
             asset = row.get("asset_description") if isinstance(row, dict) else None
-            items.append(GameStockItemData(
+
+            min_price, currency = parse_steam_price(
+                row.get("strMinSellSubtotal"),
+                row.get("eCurrency")
+            )
+
+            items.append(GameStockCatalogItemData(
                 name = asset.get("market_hash_name"),
-                item_type=asset.get("type"),
+                item_id=asset.get("market_bucket_group_id"),
+                snapshot_datetime = snapshot_datetime,
+                min_price = min_price,
+                raw_data = row,
+                currency = currency,
+                market="Steam"
             ))
 
         return items

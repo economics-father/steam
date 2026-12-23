@@ -15,8 +15,8 @@ router = Router(prefix="", description="Steam Community Market commands.")
 
 
 @router.command(
-    model="SteamItem",
-    examples=[APIEx(parameters={"appid": 730, "provider": "steam"})],
+    model="SteamCatalogItem",
+    examples=[APIEx(parameters={"provider": "steam"})],
 )
 async def items(
     cc: CommandContext,
