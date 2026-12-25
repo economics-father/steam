@@ -1,19 +1,22 @@
 """Steam Community Market implementation of the item catalog."""
+
 import asyncio
-import json
+from datetime import datetime, timezone
 from typing import Any
 
-from datetime import datetime, timezone
-
 from openbb_core.provider.abstract.fetcher import Fetcher
-from openbb_core.provider.utils.helpers import amake_request
-from openbb_steam.models.game_stock_item import GameStockICatalogItemQueryParams, GameStockCatalogItemData
-from openbb_steam.providers.steam.utils.helpers import query_retry, parse_steam_price
+
+from openbb_steam.models.game_stock_item import (
+    GameStockCatalogItemData,
+    GameStockICatalogItemQueryParams,
+)
+from openbb_steam.providers.steam.utils.helpers import parse_steam_price, steam_request
 
 ACTIONS_URL = "https://steamcommunity.com/market/actions"
 
 class SteamCatalogItemFetcher(Fetcher[GameStockICatalogItemQueryParams, list[GameStockCatalogItemData]]):
     """Fetch Steam item catalog pages."""
+
     require_credentials = False
 
     @staticmethod
@@ -44,7 +47,7 @@ class SteamCatalogItemFetcher(Fetcher[GameStockICatalogItemQueryParams, list[Gam
         if query.query:
             search_params["strQuery"] = query.query
 
-        payload = await SteamCatalogItemFetcher.request(
+        payload = await steam_request(
             ACTIONS_URL, "Search", [search_params],  **kwargs
         )
 
@@ -57,9 +60,9 @@ class SteamCatalogItemFetcher(Fetcher[GameStockICatalogItemQueryParams, list[Gam
         # Concurrent threads limiter
         semaphore=asyncio.Semaphore(15)
 
-        async def load_page(offset: int, **kwargs):
+        async def load_page(offset: int):
             async with semaphore:
-                return await SteamCatalogItemFetcher.request(
+                return await steam_request(
                 ACTIONS_URL, "Search", [{**search_params, "start": offset}], **kwargs
             )
 
@@ -71,39 +74,6 @@ class SteamCatalogItemFetcher(Fetcher[GameStockICatalogItemQueryParams, list[Gam
             items.extend(page.get("results", []))
 
         return items
-
-    @staticmethod
-    @query_retry
-    async def request(
-        url: str, action: str, arguments: list[dict], **kwargs: Any
-    ) -> dict[str, Any]:
-        """Send a Steam query action and return its data object."""
-
-        print("Sending request...", action, arguments)
-        response = await amake_request(
-            url,
-            params={"q": action, "qp": json.dumps(arguments)},
-            headers={
-                "x-valve-request-type": "queryAction",
-                "Accept": (
-                    "text/html,application/xhtml+xml,application/xml;q=0.9,"
-                    "image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,"
-                    "application/signed-exchange;v=b3;q=0.7"
-                ),
-                "Accept-Language": "en-US;q=0.8,en;q=0.7",
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/159.0.0.0 Safari/537.36"
-                ),
-            },
-            raise_for_status=True,
-            proxy = "http://pxsmmjpz-rotate:6ru1umhwfyfp@p.webshare.io:80/",
-            timeout=180,
-            **kwargs,
-        )
-
-        return response.get("data")
 
     @staticmethod
     def transform_data(

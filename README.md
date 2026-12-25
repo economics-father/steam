@@ -6,6 +6,7 @@ An extension for the OpenBB Platform, generated with `openbb-cookiecutter`.
 
 - `openbb_steam/routers/steam.py`: commands under `obb.steam`.
 - `openbb_steam/models/game_stock_item.py`: shared query and data models for the `SteamItem` catalog.
+- `openbb_steam/models/game_stock_order_book.py`: shared query, snapshot, and price-level models for `GameStockOrderBook`.
 - `openbb_steam/providers/steam/`: the `steam` adapter, including HTTP requests, response mapping, and Steam-specific fields.
 
 ## SteamItem
@@ -41,6 +42,47 @@ uv run python export_items.py --all-apps --output steam-market-items.csv
 ```
 
 The default exports the full CS2 catalog to `steam-730-items.csv`. Use `--help` to see the options.
+
+## GameStockOrderBook
+
+`obb.steam.order_book()` returns one aggregated order book snapshot for a CS2 item (Steam app ID `730`). Pass the exact Steam market name as `item_name`, including any variant suffix such as `(Field-Tested)`. No Steam credentials are required. A catalog group ID does not identify a specific order book and is not part of the request or snapshot.
+
+```python
+from openbb import obb
+
+book = obb.steam.order_book(
+    provider="steam",
+    item_name="AK-47 | Searing Rage (Field-Tested)",
+).results[0]
+
+print(book.best_bid, book.best_ask, book.currency)
+for level in book.asks[:10]:
+    print(level.price, level.quantity)
+```
+
+If you already have a catalog record for the exact variant, pass its `name` directly:
+
+```python
+book = obb.steam.order_book(provider="steam", item_name=item.name).results[0]
+```
+
+If a catalog record describes a group, supply the exact variant name instead. The command returns all price levels provided by Steam. To display fewer levels, slice `book.bids` and `book.asks` locally; there is no `depth` request parameter.
+
+| Snapshot field | Meaning |
+| --- | --- |
+| `name`, `market` | Exact item name and source market. |
+| `snapshot_datetime` | UTC observation timestamp assigned by the provider. |
+| `currency` | ISO 4217 currency code from Steam, or `None` if the code is unrecognized. |
+| `best_bid`, `best_ask` | Highest buy price and lowest sell price per item, as `Decimal` values in currency units. The Steam adapter uses `0.00` when a price is unavailable. |
+| `total_bid_quantity`, `total_ask_quantity` | Item quantities reported by Steam for each side. |
+| `bids`, `asks` | Aggregated price levels in Steam's order, with a `Decimal` `price` and an integer `quantity` per level. An empty side is `[]`. |
+| `raw_data` | Unmodified Steam response payload under the outer `data` key. |
+
+With the REST API running locally, request the same snapshot using:
+
+```bash
+curl.exe --get "http://127.0.0.1:6900/api/v1/steam/order_book" --data-urlencode "provider=steam" --data-urlencode "item_name=AK-47 | Searing Rage (Field-Tested)"
+```
 
 ## Development
 

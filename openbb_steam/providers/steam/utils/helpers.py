@@ -1,8 +1,13 @@
 """steam helper functions."""
+import json
 import re
 from decimal import Decimal
+from os import getenv
+from typing import Any
 
 from aiohttp import ClientHttpProxyError, ClientResponseError
+from openbb_core.app.model.abstract.error import OpenBBError
+from openbb_core.provider.utils.helpers import amake_request
 from tenacity import (
     RetryCallState,
     retry,
@@ -10,6 +15,8 @@ from tenacity import (
     stop_after_attempt,
     wait_exponential,
 )
+
+from openbb_steam.models.game_stock_order_book import GameStockOrderBookLevel
 
 _rate_limit_wait = wait_exponential(multiplier=1, min=60, max=600)
 
@@ -29,7 +36,7 @@ def _retry_wait(retry_state: RetryCallState) -> float:
         else None
     )
 
-    if isinstance(exc, ClientHttpProxyError) and (exc.status == 502 or exc.status == 503):
+    if isinstance(exc, ClientHttpProxyError) and exc.status in {502, 503}:
         return 5.0
 
     return _rate_limit_wait(retry_state)
@@ -41,6 +48,46 @@ query_retry = retry(
     wait=_retry_wait,
     reraise=True,
 )
+
+
+@query_retry
+async def steam_request(
+    url: str, action: str, arguments: list[Any], **kwargs: Any
+) -> dict[str, Any]:
+    """Send a Steam query action and return its outer data object."""
+    request_options = {
+        "timeout": 180,
+        "proxy": getenv("STEAM_PROXY_URL") or None,
+        **kwargs,
+    }
+
+    headers = {
+        "x-valve-request-type": "queryAction",
+        "Accept": (
+            "text/html,application/xhtml+xml,application/xml;q=0.9,"
+            "image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,"
+            "application/signed-exchange;v=b3;q=0.7"
+        ),
+        "Accept-Language": "en-US;q=0.8,en;q=0.7",
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/159.0.0.0 Safari/537.36"
+        ),
+    }
+
+    request_options.update(
+        headers=headers,
+        params={"q": action, "qp": json.dumps(arguments)},
+        raise_for_status=True,
+    )
+
+    response = await amake_request(url, **request_options)
+    payload = response.get("data") if isinstance(response, dict) else None
+    if not isinstance(payload, dict):
+        raise OpenBBError(f"Steam Market {action} response is missing its data object.")
+    return payload
+
 
 STEAM_CURRENCIES = {
     1: "USD",
@@ -73,6 +120,7 @@ PRICE_PATTERNS = {
     "RUB": r"(\d{1,3}(?: \d{3})+|\d+),\d{2}\s*₽",
 }
 
+
 def parse_steam_price(
     value: str | None,
     currency_id: int | None,
@@ -101,3 +149,26 @@ def parse_steam_price(
         value = value.replace(".", "").replace(",", ".")
 
     return Decimal(value), currency
+
+def parse_steam_amount(amount: int | None) -> Decimal:
+    """Convert a Steam order book amount to currency units."""
+    if amount is None:
+        return Decimal(0).scaleb(-2)
+
+    return Decimal(amount).scaleb(-2)
+
+
+def parse_steam_order_book_levels(orders: list[int] | None) -> list[GameStockOrderBookLevel]:
+    """Decode Steam's alternating price and quantity values in source order."""
+    if not orders:
+        return []
+
+    if not isinstance(orders, list) or len(orders) % 2:
+        raise ValueError("Expected a Steam order book list of complete price/quantity pairs.")
+
+    levels = []
+    for raw_price, quantity in zip(orders[::2], orders[1::2], strict=True):
+        levels.append(
+            GameStockOrderBookLevel(price=parse_steam_amount(raw_price), quantity=quantity)
+        )
+    return levels
