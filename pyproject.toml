@@ -6,6 +6,7 @@ license = { text = "Apache-2.0" }
 readme = "README.md"
 requires-python = ">=3.10,<4"
 dependencies = [
+    "fake-headers>=1.0.2",
     "openbb-core[pandas]>=2.0.0",
     "tenacity>=9.2.1",
 ]

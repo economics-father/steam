@@ -2,7 +2,7 @@
 import json
 import re
 from decimal import Decimal
-from os import getenv
+from fake_headers import Headers
 from typing import Any
 
 from aiohttp import ClientHttpProxyError, ClientResponseError
@@ -57,24 +57,17 @@ async def steam_request(
     """Send a Steam query action and return its outer data object."""
     request_options = {
         "timeout": 180,
-        "proxy": getenv("STEAM_PROXY_URL") or None,
+        # "proxy": getenv("STEAM_PROXY_URL") or None,
+        "proxy": "http://p.webshare.io:9999/",
         **kwargs,
     }
+    headers = Headers(
+        browser="chrome",  # Generate only Chrome UA
+        os="win",  # Generate ony Windows platform
+        headers=True  # generate misc headers
+    ).generate()
 
-    headers = {
-        "x-valve-request-type": "queryAction",
-        "Accept": (
-            "text/html,application/xhtml+xml,application/xml;q=0.9,"
-            "image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,"
-            "application/signed-exchange;v=b3;q=0.7"
-        ),
-        "Accept-Language": "en-US;q=0.8,en;q=0.7",
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/159.0.0.0 Safari/537.36"
-        ),
-    }
+    headers["x-valve-request-type"] = "queryAction"
 
     request_options.update(
         headers=headers,
