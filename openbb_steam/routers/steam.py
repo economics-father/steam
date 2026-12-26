@@ -47,3 +47,19 @@ async def order_book(
 ) -> OBBject:
     """Get an aggregated order book snapshot for an exact market item name."""
     return await OBBject.from_query(Query(**locals()))
+
+
+@router.command(
+    model="GameStockPriceHistory",
+    examples=[
+        APIEx(parameters={"provider": "steam", "item_name": "Dreams & Nightmares Case"})
+    ],
+)
+async def price_history(
+    cc: CommandContext,
+    provider_choices: ProviderChoices,
+    standard_params: StandardParams,
+    extra_params: ExtraParams,
+) -> OBBject:
+    """Get historical median sale prices and sales volumes for an exact market item name."""
+    return await OBBject.from_query(Query(**locals()))
