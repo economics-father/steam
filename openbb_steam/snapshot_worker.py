@@ -41,7 +41,7 @@ def fetch_items(items_list: pd.DataFrame, redis: Redis) -> None:
 
 
 def main() -> None:
-    """Collect the selected snapshots every ten minutes."""
+    """Collect the selected snapshots with an hour between rounds."""
     input_dir = Path(__file__).resolve().parent
     liquidity_path = os.getenv("LIQUIDITY_CSV") or input_dir / "liquidity.csv"
     catalog_path = os.getenv("STEAM_CATALOG_CSV") or input_dir / "list.csv"
@@ -52,10 +52,8 @@ def main() -> None:
     )
     only_liquid_df = combined_df[combined_df["liquidity_grade"].isin(["S", "A", "B"])]
     only_liquid_df = only_liquid_df.sort_values(by="liquidity_score", ascending=False)
-    items = (
-        only_liquid_df.dropna(subset=["item_id"])
-        .drop_duplicates(subset=["item_id"])
-        .iloc
+    items = only_liquid_df.dropna(subset=["item_id"]).drop_duplicates(
+        subset=["item_id"]
     )
 
     with Redis.from_url(

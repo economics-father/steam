@@ -25,7 +25,7 @@ Check Redis with `docker compose exec redis redis-cli ping`. Use `docker compose
 
 ### Sell listing snapshots
 
-The `snapshots` service reads `openbb_steam/liquidity.csv` and `openbb_steam/list.csv` at startup. Compose mounts both files read-only and passes their container paths through `LIQUIDITY_CSV` and `STEAM_CATALOG_CSV`. Restart the worker after updating the inputs. The worker selects unique Steam `item_id` values for items graded `S`, `A`, or `B`, sorted by liquidity score. The current trial selection takes the first two items; the thread pool supports up to ten simultaneous snapshots. The next round starts ten minutes after the previous round finishes.
+The `snapshots` service reads `openbb_steam/liquidity.csv` and `openbb_steam/list.csv` at startup. Compose mounts both files read-only and passes their container paths through `LIQUIDITY_CSV` and `STEAM_CATALOG_CSV`. Restart the worker after updating the inputs. The worker selects all unique Steam `item_id` values for items graded `S`, `A`, or `B`, sorted by liquidity score, and processes up to ten snapshots at once. The next round starts one hour after the previous round finishes.
 
 Each offer is saved as a JSON string under `steam:listing:<DD-MM-YYYY HH_MM_SS>:<name>_<listing_id>`. History does not expire automatically.
 
