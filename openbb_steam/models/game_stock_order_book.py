@@ -14,6 +14,20 @@ class GameStockOrderBookItemQueryParams(QueryParams):
     item_name: str = Field(default="", description="Market item name")
 
 
+class GameStockOrderBookLevel(Data):
+    """An aggregated order book price level."""
+
+    price: Decimal = Field(
+        gt=0,
+        description="Price per item",
+    )
+
+    quantity: int = Field(
+        gt=0,
+        description="Number of items at this price level",
+    )
+
+
 class GameStockOrderBookItemData(Data):
     """An orderbook entry identified by its market hash name."""
 
@@ -53,16 +67,3 @@ class GameStockOrderBookItemData(Data):
 
     raw_data: dict[str, Any] = Field(description="raw json catalog market item data")
     market: str = Field(default="Steam", description="market name")
-
-class GameStockOrderBookLevel(Data):
-    """An aggregated order book price level."""
-
-    price: Decimal = Field(
-        gt=0,
-        description="Price per item",
-    )
-
-    quantity: int = Field(
-        gt=0,
-        description="Number of items at this price level",
-    )

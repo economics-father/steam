@@ -9,6 +9,20 @@ An extension for the OpenBB Platform, generated with `openbb-cookiecutter`.
 - `openbb_steam/models/game_stock_order_book.py`: shared query, snapshot, and price-level models for `GameStockOrderBook`.
 - `openbb_steam/providers/steam/`: the `steam` adapter, including HTTP requests, response mapping, and Steam-specific fields.
 
+## Docker Compose
+
+From the project directory (`openbb-steam`), build and start OpenBB, Redis, and Redis Insight:
+
+```bash
+docker compose up --build -d
+```
+
+- OpenBB API documentation: <http://127.0.0.1:6900/docs>.
+- Redis Insight: <http://127.0.0.1:5540>. The preconfigured `redis:6379` connection appears after you accept the terms on first use.
+- Redis: `127.0.0.1:6379` from the host, or `redis:6379` from another Compose service. The Steam API does not currently use Redis.
+
+Check Redis with `docker compose exec redis redis-cli ping`. Use `docker compose down` to stop the stack; Redis data and Redis Insight settings persist in named volumes.
+
 ## SteamItem
 
 The shared catalog model identifies an item by `(appid, market_hash_name)` and stores its display name and type. The Steam adapter adds the search result identifier and optional market grouping metadata.
@@ -83,6 +97,23 @@ With the REST API running locally, request the same snapshot using:
 ```bash
 curl.exe --get "http://127.0.0.1:6900/api/v1/steam/order_book" --data-urlencode "provider=steam" --data-urlencode "item_name=AK-47 | Searing Rage (Field-Tested)"
 ```
+
+## GameStockListings
+
+After rebuilding OpenBB, get a snapshot of active CS2 sell listings by group ID (`market_bucket_group_id` in Steam, `item_id` in the catalog):
+
+```python
+from openbb import obb
+
+snapshot = obb.steam.listings(
+    provider="steam", group_id="G180720910B3004"
+).results[0]
+print(len(snapshot.listings))
+for listing in snapshot.listings[:5]:
+    print(listing.listing_id, listing.price, listing.currency, listing.attributes)
+```
+
+The fetcher reads Steam's available pages and deduplicates them by listing ID. Each listing retains its exact variant name and original Steam record. The snapshot has one UTC collection start time. `price` is the per-unit sum of `unPricePerUnit` and `unFeePerUnit`, converted to currency units. `inspect_url` is the link as returned by Steam and may contain placeholders.
 
 ## Development
 

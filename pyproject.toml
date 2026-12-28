@@ -18,9 +18,10 @@ steam = "openbb_steam.routers.steam:router"
 steam = "openbb_steam.providers.steam:steam_provider"
 
 [dependency-groups]
+api = ["openbb-platform-api>=2.0.0"]
 dev = [
+    { include-group = "api" },
     "openbb-devtools>=2.0.1",
-    "openbb-platform-api>=2.0.0",
 ]
 
 [build-system]

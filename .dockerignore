@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!openbb_steam/
+!openbb_steam/**
+**/__pycache__/
+**/*.py[cod]

@@ -63,3 +63,24 @@ async def price_history(
 ) -> OBBject:
     """Get historical median sale prices and sales volumes for an exact market item name."""
     return await OBBject.from_query(Query(**locals()))
+
+
+@router.command(
+    model="GameStockListings",
+    examples=[
+        APIEx(
+            parameters={
+                "provider": "steam",
+                "item_id": "G180720910B3004",
+            }
+        )
+    ],
+)
+async def listings(
+    cc: CommandContext,
+    provider_choices: ProviderChoices,
+    standard_params: StandardParams,
+    extra_params: ExtraParams,
+) -> OBBject:
+    """Collect active sell listings for a market item group."""
+    return await OBBject.from_query(Query(**locals()))

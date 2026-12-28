@@ -2,6 +2,7 @@
 
 from openbb_core.provider.abstract.provider import Provider
 
+from openbb_steam.providers.steam.models.steam_listings import SteamListingsFetcher
 from openbb_steam.providers.steam.models.steam_order_book import SteamOrderBookFetcher
 from openbb_steam.providers.steam.models.steam_price_history import (
     SteamPriceHistoryFetcher,
@@ -18,5 +19,6 @@ steam_provider = Provider(
         "SteamCatalogItem": SteamCatalogItemFetcher,
         "GameStockOrderBook": SteamOrderBookFetcher,
         "GameStockPriceHistory": SteamPriceHistoryFetcher,
+        "GameStockListings": SteamListingsFetcher,
     },
 )

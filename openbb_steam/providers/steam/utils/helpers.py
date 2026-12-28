@@ -75,6 +75,8 @@ async def steam_request(
         raise_for_status=True,
     )
 
+    print(url, request_options)
+
     response = await amake_request(url, **request_options)
     payload = response.get("data") if isinstance(response, dict) else None
     if not isinstance(payload, dict):
