@@ -64,7 +64,7 @@ def main() -> None:
     ) as redis:
         while True:
             fetch_items(items, redis)
-            sleep(600)
+            sleep(3600)
 
 
 if __name__ == "__main__":
