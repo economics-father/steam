@@ -4,5 +4,7 @@
 !README.md
 !openbb_steam/
 !openbb_steam/**
+openbb_steam/liquidity.csv
+openbb_steam/list.csv
 **/__pycache__/
 **/*.py[cod]

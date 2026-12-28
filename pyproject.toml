@@ -8,6 +8,7 @@ requires-python = ">=3.10,<4"
 dependencies = [
     "fake-headers>=1.0.2",
     "openbb-core[pandas]>=2.0.0",
+    "redis>=8.1.0",
     "tenacity>=9.2.1",
 ]
 
@@ -19,6 +20,7 @@ steam = "openbb_steam.providers.steam:steam_provider"
 
 [dependency-groups]
 api = ["openbb-platform-api>=2.0.0"]
+snapshots = ["redis>=6.4"]
 dev = [
     { include-group = "api" },
     "openbb-devtools>=2.0.1",

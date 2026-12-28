@@ -9,10 +9,10 @@ ENV PATH="/app/.venv/bin:$PATH" \
 WORKDIR /app
 
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --locked --no-dev --group api --no-install-project --no-cache
+RUN uv sync --locked --no-dev --group api --group snapshots --no-install-project --no-cache
 
 COPY openbb_steam/ ./openbb_steam/
-RUN uv sync --locked --no-dev --group api --no-editable --no-cache \
+RUN uv sync --locked --no-dev --group api --group snapshots --no-editable --no-cache \
     && openbb-build
 
 CMD ["openbb-api", "--host", "0.0.0.0", "--port", "6900"]

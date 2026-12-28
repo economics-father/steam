@@ -11,7 +11,7 @@ An extension for the OpenBB Platform, generated with `openbb-cookiecutter`.
 
 ## Docker Compose
 
-From the project directory (`openbb-steam`), build and start OpenBB, Redis, and Redis Insight:
+From the project directory (`openbb-steam`), build and start OpenBB, the snapshot worker, Redis, and Redis Insight:
 
 ```bash
 docker compose up --build -d
@@ -19,9 +19,23 @@ docker compose up --build -d
 
 - OpenBB API documentation: <http://127.0.0.1:6900/docs>.
 - Redis Insight: <http://127.0.0.1:5540>. The preconfigured `redis:6379` connection appears after you accept the terms on first use.
-- Redis: `127.0.0.1:6379` from the host, or `redis:6379` from another Compose service. The Steam API does not currently use Redis.
+- Redis: `127.0.0.1:6379` from the host, or `redis:6379` from another Compose service.
 
 Check Redis with `docker compose exec redis redis-cli ping`. Use `docker compose down` to stop the stack; Redis data and Redis Insight settings persist in named volumes.
+
+### Sell listing snapshots
+
+The `snapshots` service reads `openbb_steam/liquidity.csv` and `openbb_steam/list.csv` at startup. Compose mounts both files read-only and passes their container paths through `LIQUIDITY_CSV` and `STEAM_CATALOG_CSV`. Restart the worker after updating the inputs. The worker selects unique Steam `item_id` values for items graded `S`, `A`, or `B`, sorted by liquidity score. The current trial selection takes the first two items; the thread pool supports up to ten simultaneous snapshots. The next round starts ten minutes after the previous round finishes.
+
+Each offer is saved as a JSON string under `steam:listing:<DD-MM-YYYY HH_MM_SS>:<name>_<listing_id>`. History does not expire automatically.
+
+For analysis, match `listing_id` across hourly snapshots. A listing that disappears between complete scans was no longer visible; the snapshots do not tell you whether it sold or was withdrawn. Steam can also expose only a representative listing for a commodity rather than all units shown in its order book.
+
+```bash
+docker compose up --build -d snapshots
+docker compose logs -f snapshots
+docker compose exec redis redis-cli --scan --pattern 'steam:listing:*'
+```
 
 ## SteamItem
 

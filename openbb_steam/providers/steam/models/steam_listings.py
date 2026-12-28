@@ -41,17 +41,21 @@ class SteamListingsFetcher(
     ) -> dict[str, Any]:
         """Fetch the first page, then load offset pages in bounded parallel batches."""
 
+        print("Fetch start at", datetime.now())
         search_params = {"appid": 730, "strItemName": query.item_id}
 
         payload = await steam_request(
             ACTIONS_URL, "QueryListingsForItem", [search_params],  **kwargs
         )
 
+
+        print(payload)
         total_count = payload["total_count"]
         items = list(payload.get("listings", []))
         page_size = 20
 
-        offsets = range(page_size, total_count, page_size)
+        # offsets = range(page_size, total_count, page_size)
+        offsets = range(page_size, page_size*3, page_size)
 
         # Concurrent threads limiter
         semaphore=asyncio.Semaphore(15)
@@ -69,6 +73,7 @@ class SteamListingsFetcher(
         for page in pages:
             items.extend(page.get("listings", []))
 
+        print("Fetch finished at", datetime.now())
         return items
 
 

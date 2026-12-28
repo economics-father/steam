@@ -4,6 +4,31 @@ services:
     ports:
       - "127.0.0.1:6900:6900"
 
+  snapshots:
+    build: .
+    command: ["python", "-m", "openbb_steam.snapshot_worker"]
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      LIQUIDITY_CSV: /input/liquidity.csv
+      STEAM_CATALOG_CSV: /input/list.csv
+    volumes:
+      - type: bind
+        source: ./openbb_steam/liquidity.csv
+        target: /input/liquidity.csv
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./openbb_steam/list.csv
+        target: /input/list.csv
+        read_only: true
+        bind:
+          create_host_path: false
+
   redis:
     image: redis:8-alpine
     command: ["redis-server", "--appendonly", "yes"]

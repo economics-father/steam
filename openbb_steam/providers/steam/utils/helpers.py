@@ -58,12 +58,10 @@ async def steam_request(
     request_options = {
         "timeout": 180,
         # "proxy": getenv("STEAM_PROXY_URL") or None,
-        "proxy": "http://p.webshare.io:9999/",
+        "proxy": "http://pxsmmjpz-rotate:6ru1umhwfyfp@p.webshare.io:80/",
         **kwargs,
     }
     headers = Headers(
-        browser="chrome",  # Generate only Chrome UA
-        os="win",  # Generate ony Windows platform
         headers=True  # generate misc headers
     ).generate()
 
@@ -74,8 +72,6 @@ async def steam_request(
         params={"q": action, "qp": json.dumps(arguments)},
         raise_for_status=True,
     )
-
-    print(url, request_options)
 
     response = await amake_request(url, **request_options)
     payload = response.get("data") if isinstance(response, dict) else None
