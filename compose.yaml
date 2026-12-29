@@ -2,7 +2,7 @@ services:
   app:
     build: .
     ports:
-      - "127.0.0.1:6900:6900"
+      - "0.0.0.0:6900:6900"
 
   snapshots:
     build: .
@@ -33,7 +33,7 @@ services:
     image: redis:8-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "127.0.0.1:6379:6379"
+      - "0.0.0.0:6379:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -51,7 +51,7 @@ services:
       RI_REDIS_HOST: redis
       RI_REDIS_PORT: "6379"
     ports:
-      - "127.0.0.1:5540:5540"
+      - "0.0.0.0:5540:5540"
     volumes:
       - redisinsight-data:/data
 
