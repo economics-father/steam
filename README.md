@@ -61,7 +61,7 @@ A second source for the same catalog can use `SteamItemQueryParams` and `SteamIt
 
 ### CSV export
 
-After installing the extension and rebuilding OpenBB, run `export_items.py` from this directory:
+After installing the extension and rebuilding OpenBB, run `examples/export_items.py` from this directory:
 
 ```bash
 uv run python export_items.py
