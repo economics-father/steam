@@ -2,10 +2,9 @@
 import json
 import re
 from decimal import Decimal
-from fake_headers import Headers
 from typing import Any
 
-from aiohttp import ClientHttpProxyError, ClientResponseError
+from aiohttp import ClientHttpProxyError, ClientResponseError, ClientSession
 from openbb_core.app.model.abstract.error import OpenBBError
 from openbb_core.provider.utils.helpers import amake_request
 from tenacity import (
@@ -50,6 +49,20 @@ query_retry = retry(
 )
 
 
+async def gen_headers():
+
+    async with ClientSession() as session:
+        result =  await session.get(
+            "https://headers.scrapeops.io/v1/browser-headers",
+            params={
+            'api_key': 'c6dbf591-05e5-4431-b8fc-8e6bcb33481c',
+             }
+        )
+
+        result = (await result.json())['result'][0]
+        result['x-valve-request-type'] = 'queryAction'
+        return result
+
 @query_retry
 async def steam_request(
     url: str, action: str, arguments: list[Any], **kwargs: Any
@@ -61,11 +74,7 @@ async def steam_request(
         "proxy": "http://pxsmmjpz-rotate:6ru1umhwfyfp@p.webshare.io:80/",
         **kwargs,
     }
-    headers = Headers(
-        headers=True  # generate misc headers
-    ).generate()
-
-    headers["x-valve-request-type"] = "queryAction"
+    headers = await gen_headers()
 
     request_options.update(
         headers=headers,
