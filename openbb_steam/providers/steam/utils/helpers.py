@@ -56,6 +56,7 @@ async def gen_headers():
             "https://headers.scrapeops.io/v1/browser-headers",
             params={
             'api_key': 'c6dbf591-05e5-4431-b8fc-8e6bcb33481c',
+            'num_results': 1
              }
         )
 
