@@ -1,6 +1,8 @@
 """Collect Steam listing snapshots and store them in Redis."""
 
+import json
 import os
+from ast import literal_eval
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from time import sleep
@@ -12,6 +14,30 @@ from redis import Redis
 from openbb_steam.models.game_stock_listings import GameStockListingsData
 
 MAX_CONCURRENT_SNAPSHOTS = 10
+SKIN_TYPES = {"pistol", "rifle", "smg", "shotgun", "machinegun", "knife", "gloves"}
+
+
+def is_skin(name: str, raw_data: object) -> bool:
+    """Select CS2 skins using the item type saved in the Steam catalog."""
+    if not isinstance(raw_data, str):
+        return False
+    try:
+        item = json.loads(raw_data)
+    except ValueError:
+        try:
+            item = literal_eval(raw_data)
+        except (SyntaxError, ValueError):
+            return False
+
+    asset = item.get("asset_description") if isinstance(item, dict) else None
+    item_type = asset.get("type") if isinstance(asset, dict) else None
+    if not isinstance(item_type, str) or not item_type.strip():
+        return False
+    normalized_type = item_type.strip().casefold()
+    category = normalized_type.split()[-1]
+    if category == "equipment":
+        return name.partition(" | ")[0].endswith("Zeus x27") and " | " in name
+    return category in SKIN_TYPES or normalized_type.endswith(" machine gun")
 
 
 def fetch_item_listing(item_id: str, redis: Redis) -> None:
@@ -52,9 +78,15 @@ def main() -> None:
     )
     only_liquid_df = combined_df[combined_df["liquidity_grade"].isin(["S", "A", "B"])]
     only_liquid_df = only_liquid_df.sort_values(by="liquidity_score", ascending=False)
-    items = only_liquid_df.dropna(subset=["item_id"]).drop_duplicates(
-        subset=["item_id"]
-    )
+    candidates = only_liquid_df.dropna(subset=["item_id"])
+    is_skin_mask = [
+        is_skin(name, raw_data)
+        for name, raw_data in zip(
+            candidates["name"], candidates["raw_data"], strict=True
+        )
+    ]
+    items = candidates.loc[is_skin_mask].drop_duplicates(subset=["item_id"])
+
 
     with Redis.from_url(
         os.getenv("REDIS_URL", "redis://localhost:6379/0"),
