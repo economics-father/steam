@@ -55,7 +55,7 @@ class SteamListingsFetcher(
         page_size = 20
 
         # offsets = range(page_size, total_count, page_size)
-        offsets = range(page_size, page_size*3, page_size)
+        offsets = range(page_size, total_count, page_size)
 
         # Concurrent threads limiter
         semaphore=asyncio.Semaphore(15)
