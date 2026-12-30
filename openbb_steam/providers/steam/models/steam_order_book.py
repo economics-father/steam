@@ -11,9 +11,10 @@ from openbb_steam.models.game_stock_order_book import (
     GameStockOrderBookItemQueryParams,
 )
 from openbb_steam.providers.steam.utils.helpers import (
+    STEAM_CURRENCIES,
+    convert_price_to_usd,
     parse_steam_amount,
     parse_steam_order_book_levels,
-    parse_steam_price,
     steam_request,
 )
 
@@ -61,23 +62,29 @@ class SteamOrderBookFetcher(
         data: dict[str, Any],
         **kwargs: Any,
     ) -> list[GameStockOrderBookItemData]:
-        """Normalize Steam order book data."""
+        """Normalize Steam order book prices to USD."""
 
         book = data.get("data", {})
-        _, currency = parse_steam_price(None, book.get("eCurrency", "USD"))
+        currency = STEAM_CURRENCIES.get(book.get("eCurrency"))
+        best_bid = parse_steam_amount(book.get("amtMaxBuyOrder"))
+        best_ask = parse_steam_amount(book.get("amtMinSellOrder"))
 
         return [
             GameStockOrderBookItemData(
                 name=query.item_name,
                 snapshot_datetime=datetime.now(timezone.utc),
                 market="Steam",
-                currency=currency,
-                best_bid=parse_steam_amount(book.get("amtMaxBuyOrder")),
-                best_ask=parse_steam_amount(book.get("amtMinSellOrder")),
+                currency="USD" if currency is not None else None,
+                best_bid=convert_price_to_usd(best_bid, currency) if best_bid else best_bid,
+                best_ask=convert_price_to_usd(best_ask, currency) if best_ask else best_ask,
                 total_bid_quantity=book.get("cBuyOrders", 0),
                 total_ask_quantity=book.get("cSellOrders", 0),
-                bids=parse_steam_order_book_levels(book.get("rgCompactBuyOrders", [])),
-                asks=parse_steam_order_book_levels(book.get("rgCompactSellOrders", [])),
+                bids=parse_steam_order_book_levels(
+                    book.get("rgCompactBuyOrders"), currency=currency
+                ),
+                asks=parse_steam_order_book_levels(
+                    book.get("rgCompactSellOrders"), currency=currency
+                ),
                 raw_data=data,
             )
         ]

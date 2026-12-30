@@ -12,8 +12,9 @@ from openbb_steam.models.game_stock_listings import (
     GameStockListingsQueryParams,
 )
 from openbb_steam.providers.steam.utils.helpers import (
+    STEAM_CURRENCIES,
+    convert_price_to_usd,
     parse_steam_amount,
-    parse_steam_price,
     steam_request,
 )
 
@@ -38,7 +39,7 @@ class SteamListingsFetcher(
         query: GameStockListingsQueryParams,
         credentials: dict[str, str] | None,
         **kwargs: Any,
-    ) -> dict[str, Any]:
+    ) -> list[dict[str, Any]]:
         """Fetch the first page, then load offset pages in bounded parallel batches."""
 
         print("Fetch start at", datetime.now())
@@ -81,7 +82,7 @@ class SteamListingsFetcher(
 
     @staticmethod
     def transform_data(
-        query: GameStockListingsQueryParams, data: dict[str, Any], **kwargs: Any
+        query: GameStockListingsQueryParams, data: list[dict[str, Any]], **kwargs: Any
     ) -> list[GameStockListingsData]:
         """Normalize collected listings into one snapshot."""
 
@@ -101,10 +102,10 @@ class SteamListingsFetcher(
 
 
 def _normalize_listing(row: dict[str, Any]) -> GameStockListingItemData:
-    """Map Steam's numeric prices and preserve the original listing."""
+    """Convert Steam's numeric prices to USD and preserve the original listing."""
     asset = row["asset"]
     description = row["description"]
-    _, currency = parse_steam_price(None, row["eCurrency"])
+    currency = STEAM_CURRENCIES.get(row["eCurrency"])
     seller_receives = parse_steam_amount(row["unPricePerUnit"])
     fee = parse_steam_amount(row["unFeePerUnit"])
     actions = description.get("market_actions", [])
@@ -113,10 +114,10 @@ def _normalize_listing(row: dict[str, Any]) -> GameStockListingItemData:
         name=description["market_hash_name"],
         asset_id=asset["assetid"],
         quantity=asset["amount"],
-        price=seller_receives + fee,
-        currency=currency,
-        seller_receives=seller_receives,
-        fee=fee,
+        price=convert_price_to_usd(seller_receives + fee, currency),
+        currency="USD",
+        seller_receives=convert_price_to_usd(seller_receives, currency),
+        fee=convert_price_to_usd(fee, currency),
         attributes={
             "asset_properties": asset.get("asset_properties", []),
             "asset_accessories": asset.get("asset_accessories", []),

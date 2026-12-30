@@ -114,6 +114,30 @@ STEAM_CURRENCIES = {
     21: "AUD",
 }
 
+CURRENCY = {
+    "USD": Decimal(1),
+    "GBP": Decimal("1.27"),
+    "EUR": Decimal("1.06"),
+    "CHF": Decimal("1.15"),
+    "RUB": Decimal("0.012"),
+    "PLN": Decimal("0.24"),
+    "BRL": Decimal("0.18"),
+    "JPY": Decimal("0.0062"),
+    "NOK": Decimal("0.1"),
+    "IDR": Decimal("0.000054"),
+    "MYR": Decimal("0.24"),
+    "PHP": Decimal("0.016"),
+    "SGD": Decimal("0.77"),
+    "THB": Decimal("0.029"),
+    "VND": Decimal("0.000039"),
+    "KRW": Decimal("0.00075"),
+    "TRY": Decimal("0.019"),
+    "UAH": Decimal("0.022"),
+    "MXN": Decimal("0.050"),
+    "CAD": Decimal("0.69"),
+    "AUD": Decimal("0.65"),
+}
+
 PRICE_PATTERNS = {
     "USD": r"\$(\d{1,3}(?:,\d{3})+|\d+)\.\d{2}",
     "GBP": r"£(\d{1,3}(?:,\d{3})+|\d+)\.\d{2}",
@@ -151,6 +175,42 @@ def parse_steam_price(
 
     return Decimal(value), currency
 
+
+def convert_price_to_usd(
+    price: Decimal | None,
+    currency: str | None,
+    *,
+    usd_per_unit: Decimal | None = None,
+) -> Decimal | None:
+    """Convert a price using the default or explicitly supplied USD rate.
+
+    Rates in CURRENCY are USD per unit of the source currency.
+    Missing prices stay missing. Prices already in USD need no exchange rate.
+    The result is not rounded to cents.
+    """
+    if price is None:
+        return None
+
+    if not price.is_finite() or price < 0:
+        raise ValueError("Price must be finite and non-negative.")
+
+    currency = (currency or "").strip().upper()
+    if not currency:
+        raise ValueError("Source currency is required.")
+    if currency == "USD":
+        return price
+
+    if usd_per_unit is None:
+        usd_per_unit = CURRENCY.get(currency)
+        if usd_per_unit is None:
+            raise ValueError(f"No default USD rate for {currency}.")
+
+    if not usd_per_unit.is_finite() or usd_per_unit <= 0:
+        raise ValueError(f"A finite, positive USD rate is required for {currency}.")
+
+    return price * usd_per_unit
+
+
 def parse_steam_amount(amount: int | None) -> Decimal:
     """Convert a Steam order book amount to currency units."""
     if amount is None:
@@ -159,8 +219,10 @@ def parse_steam_amount(amount: int | None) -> Decimal:
     return Decimal(amount).scaleb(-2)
 
 
-def parse_steam_order_book_levels(orders: list[int] | None) -> list[GameStockOrderBookLevel]:
-    """Decode Steam's alternating price and quantity values in source order."""
+def parse_steam_order_book_levels(
+    orders: list[int] | None, *, currency: str | None = "USD"
+) -> list[GameStockOrderBookLevel]:
+    """Decode Steam's alternating price and quantity values and convert to USD."""
     if not orders:
         return []
 
@@ -170,6 +232,9 @@ def parse_steam_order_book_levels(orders: list[int] | None) -> list[GameStockOrd
     levels = []
     for raw_price, quantity in zip(orders[::2], orders[1::2], strict=True):
         levels.append(
-            GameStockOrderBookLevel(price=parse_steam_amount(raw_price), quantity=quantity)
+            GameStockOrderBookLevel(
+                price=convert_price_to_usd(parse_steam_amount(raw_price), currency),
+                quantity=quantity,
+            )
         )
     return levels

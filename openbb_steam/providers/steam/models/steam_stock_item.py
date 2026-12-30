@@ -10,7 +10,11 @@ from openbb_steam.models.game_stock_item import (
     GameStockCatalogItemData,
     GameStockICatalogItemQueryParams,
 )
-from openbb_steam.providers.steam.utils.helpers import parse_steam_price, steam_request
+from openbb_steam.providers.steam.utils.helpers import (
+    convert_price_to_usd,
+    parse_steam_price,
+    steam_request,
+)
 
 ACTIONS_URL = "https://steamcommunity.com/market/actions"
 
@@ -97,9 +101,9 @@ class SteamCatalogItemFetcher(Fetcher[GameStockICatalogItemQueryParams, list[Gam
                 name = asset.get("market_hash_name"),
                 item_id=asset.get("market_bucket_group_id"),
                 snapshot_datetime = snapshot_datetime,
-                min_price = min_price,
+                min_price = convert_price_to_usd(min_price, currency),
                 raw_data = row,
-                currency = currency,
+                currency = "USD" if currency is not None else None,
                 market="Steam"
             ))
 

@@ -12,7 +12,11 @@ from openbb_steam.models.game_stock_price_history import (
     GameStockPriceHistoryQueryParams,
 )
 from openbb_steam.providers.steam.models.steam_stock_item import ACTIONS_URL
-from openbb_steam.providers.steam.utils.helpers import parse_steam_price, steam_request
+from openbb_steam.providers.steam.utils.helpers import (
+    STEAM_CURRENCIES,
+    convert_price_to_usd,
+    steam_request,
+)
 
 
 class SteamPriceHistoryFetcher(
@@ -47,7 +51,7 @@ class SteamPriceHistoryFetcher(
         data: dict[str, Any],
         **kwargs: Any,
     ) -> list[GameStockPriceHistoryData]:
-        """Normalize each source point without resampling or rounding its price."""
+        """Convert each point to USD without resampling or rounding to cents."""
         snapshot_datetime = datetime.now(timezone.utc)
         prices = data.get("prices")
         if not isinstance(prices, list):
@@ -55,7 +59,7 @@ class SteamPriceHistoryFetcher(
                 "Steam price history response is missing its prices list."
             )
 
-        _, currency = parse_steam_price(None, data.get("ecurrency"))
+        currency = STEAM_CURRENCIES.get(data.get("ecurrency"))
         points = []
         for index, point in enumerate(prices):
             try:
@@ -63,16 +67,15 @@ class SteamPriceHistoryFetcher(
                     raise ValueError("Expected an object.")
                 timestamp = datetime.fromtimestamp(point["time"], tz=timezone.utc)
                 median = point.get("price_median")
+                price = Decimal(str(median)) if median is not None else None
                 points.append(
                     GameStockPriceHistoryData(
                         name=query.item_name,
                         timestamp=timestamp,
                         snapshot_datetime=snapshot_datetime,
-                        median_price=Decimal(str(median))
-                        if median is not None
-                        else None,
+                        median_price=convert_price_to_usd(price, currency),
                         volume=point["purchases"],
-                        currency=currency,
+                        currency="USD" if currency is not None else None,
                         market="Steam",
                         raw_data=point,
                     )
